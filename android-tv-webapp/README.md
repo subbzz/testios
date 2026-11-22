@@ -63,6 +63,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.7 (versionCode 8)**: when OK opens a panel (such as audio/subtitle languages), the highlight moves into it, starting on the current selection. Arrows stay inside the panel, and Up/Down stay in the same column. Back closes the panel and returns to the top menu. List items that are plain text are now recognised.
 - **1.6 (versionCode 7)**: during a movie (outside menu mode), OK / centre always plays or pauses, instead of pressing whichever player button had focus (such as mute).
 - **1.5 (versionCode 6)**: player menu mode. During a movie, Up shows the controls and highlights the top menu (no volume change). The arrows move the highlight, OK selects and Back leaves the menu. Works inside panels such as Audio & Subtitles.
 - **1.4 (versionCode 5)**: a loading spinner shows while a page loads. The app closes itself when it leaves the screen (Home button, switching apps, screensaver) instead of running in the background. Sign-in and the last page are kept.
