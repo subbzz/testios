@@ -29,7 +29,13 @@ import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -63,26 +69,6 @@ public class MainActivity extends Activity {
     private static final String PREFS = "tvweb";
     private static final String KEY_LAST_URL = "last_url";
     private static final long EXIT_CONFIRM_MS = 2000;
-
-    /**
-     * Finds a visible, short "Skip ..." control (e.g. "Skip Intro", "Skip Recap", "Skip Credits")
-     * by its text or aria-label, clicks it and returns true; returns false if none is on screen.
-     */
-    private static final String CLICK_SKIP_JS =
-            "(function(){"
-            + "var re=/^\\s*skip(\\s+(intro|introduction|recap|credits|opening|song))?\\s*$/i;"
-            + "function vis(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;"
-            + "  if(r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)return false;"
-            + "  for(var x=e;x&&x.nodeType===1;x=x.parentElement){var cs=getComputedStyle(x);"
-            + "    if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)<0.05)return false;}"
-            + "  return true;}"
-            + "function label(e){var t=(e.getAttribute('aria-label')||e.innerText||'').trim();"
-            + "  return t.length<=30?t:'';}"
-            + "var els=document.querySelectorAll('button,[role=button],a,div,span');"
-            + "for(var i=els.length-1;i>=0;i--){var e=els[i];"
-            + "  if(re.test(label(e))&&vis(e)){"
-            + "    var b=e.closest('button,[role=button],a')||e;b.click();return true;}}"
-            + "return false;})()";
 
     /**
      * Brings the focused/hovered tile (and the containers it sits in) in front of
@@ -137,6 +123,8 @@ public class MainActivity extends Activity {
         root.addView(spinner, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
+        tvKeysJs = readAsset("tvkeys.js");
+
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
 
@@ -148,6 +136,21 @@ public class MainActivity extends Activity {
             // restored back/forward history after the system recreated the activity
         } else {
             main.loadUrl(lastUrlOrStart());
+        }
+    }
+
+    /** Remote-control helper script (assets/tvkeys.js), injected on demand. */
+    private String tvKeysJs = "";
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString(StandardCharsets.UTF_8.name());
+        } catch (IOException e) {
+            return "window.__tvKey=window.__tvKey||function(){return false;};";
         }
     }
 
@@ -397,8 +400,11 @@ public class MainActivity extends Activity {
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
             // Intercept before the WebView sees it; act once, on key-up, ignoring auto-repeat.
+            // The page helper gets first go (e.g. leave the player menu), else normal Back.
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                handleBack();
+                top().evaluateJavascript(keyCall("back"), result -> {
+                    if (!"true".equals(result)) handleBack();
+                });
             }
             return true;
         }
@@ -410,45 +416,66 @@ public class MainActivity extends Activity {
                     null);
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
-            return handleSkipKey(event);
+        String name = keyName(code);
+        if (name != null) {
+            return routeKey(event, name);
         }
         return super.dispatchKeyEvent(event);
     }
 
-    // ---- Down arrow: press a visible "Skip intro / recap / credits" button, else Down works as usual.
+    private static String keyName(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: return "up";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "left";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return "ok";
+            default: return null;
+        }
+    }
 
-    /** 0 = undecided (waiting for JS), 1 = skip clicked (swallow), 2 = pass key to page. */
-    private int rightMode = 2;
-    private KeyEvent pendingRightUp;
+    private String keyCall(String name) {
+        return tvKeysJs + "\n;window.__tvKey('" + name + "')";
+    }
 
-    private boolean handleSkipKey(KeyEvent event) {
+    // ---- Arrow/OK keys: offered to the page helper (assets/tvkeys.js) first.
+    //      Helper handles: player menu mode (Up during a movie), Skip Intro (Down).
+    //      Anything it does not handle is delivered to the page unchanged.
+
+    /** Per key: 0 = waiting for the helper, 1 = handled by helper (swallow), 2 = pass to page. */
+    private final Map<Integer, Integer> keyMode = new HashMap<>();
+    private final Map<Integer, KeyEvent> pendingUp = new HashMap<>();
+
+    private boolean routeKey(KeyEvent event, String name) {
+        final int code = event.getKeyCode();
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            rightMode = 0;
-            pendingRightUp = null;
+            keyMode.put(code, 0);
+            pendingUp.remove(code);
             final KeyEvent down = new KeyEvent(event);
-            top().evaluateJavascript(CLICK_SKIP_JS, result -> {
+            top().evaluateJavascript(keyCall(name), result -> {
                 if ("true".equals(result)) {
-                    rightMode = 1;
-                    pendingRightUp = null;
+                    keyMode.put(code, 1);
+                    pendingUp.remove(code);
                 } else {
-                    rightMode = 2;
+                    keyMode.put(code, 2);
                     super.dispatchKeyEvent(down);
-                    if (pendingRightUp != null) {
-                        super.dispatchKeyEvent(pendingRightUp);
-                        pendingRightUp = null;
-                    }
+                    KeyEvent up = pendingUp.remove(code);
+                    if (up != null) super.dispatchKeyEvent(up);
                 }
             });
             return true;
         }
-        if (rightMode == 0) {                         // JS has not answered yet
-            if (action == KeyEvent.ACTION_UP) pendingRightUp = new KeyEvent(event);
+        Integer mode = keyMode.get(code);
+        if (mode == null) return super.dispatchKeyEvent(event);
+        if (mode == 0) {                              // helper has not answered yet
+            if (action == KeyEvent.ACTION_UP) pendingUp.put(code, new KeyEvent(event));
             return true;
         }
-        if (rightMode == 1) return true;              // skip was pressed: swallow repeats/up
-        return super.dispatchKeyEvent(event);         // normal Down arrow
+        if (mode == 1) return true;                   // handled: swallow repeats and key-up
+        return super.dispatchKeyEvent(event);         // pass through (repeats, key-up)
     }
 
     // ---------------------------------------------------------------- lifecycle

@@ -54,6 +54,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ## Remote controls (v1.1)
 
 - **Back**: one press goes back exactly one step. It leaves full-screen video first, then goes back a page, then closes a pop-up page. On the first page, press Back twice within 2 seconds to exit.
+- **Up (during a movie)**: opens player menu mode. A white highlight goes on the top menu (Audio & Subtitles and so on). Arrows move it, **OK** selects, and **Back** (or Down from the bottom item) returns to the movie. It leaves the menu automatically after 12 s without a key press.
 - **Down**: presses "Skip Intro / Recap / Credits" when that button is on screen. Otherwise it behaves normally.
 - **Play/Pause**: toggles the page's video.
 - **Home**: closes the app completely. The next launch reopens the last page, still signed in.
@@ -61,6 +62,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.5 (versionCode 6)**: player menu mode. During a movie, Up shows the controls and highlights the top menu (no volume change). The arrows move the highlight, OK selects and Back leaves the menu. Works inside panels such as Audio & Subtitles.
 - **1.4 (versionCode 5)**: a loading spinner shows while a page loads. The app closes itself when it leaves the screen (Home button, switching apps, screensaver) instead of running in the background. Sign-in and the last page are kept.
 - **1.3 (versionCode 4)**: the remote's Down arrow presses an on-screen "Skip Intro / Recap / Credits" button when one is showing. Otherwise Down works as normal.
 - **1.2 (versionCode 3)**: the focused or hovered movie tile, and the containers it sits in, are brought to the front, so its preview card is no longer hidden behind neighbouring tiles or rows.
