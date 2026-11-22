@@ -51,8 +51,19 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 4. Accept the debugging prompt on the TV. "TV Web Viewer" then appears under **Apps**.
 
-## Remote controls
+## Remote controls (v1.1)
 
-- **Back**: leaves full-screen video, goes back a page, or exits the app.
+- **Back**: one press goes back exactly one step. It leaves full-screen video first, then goes back a page, then closes a pop-up page. On the first page, press Back twice within 2 seconds to exit.
 - **Play/Pause**: toggles the page's video.
 - **D-pad / OK**: moves focus and clicks.
+
+## Version history
+
+- **1.1 (versionCode 2)**: pop-ups open as a new page stacked on top instead of being blocked. Back is handled once per press. The last page reopens on the next launch. Cookies are saved to disk more often. If the web page process crashes, the app reloads instead of crashing. The blocked-site message now shows the blocked host.
+- **1.0 (versionCode 1)**: first release.
+
+## Upgrading in place (keeps your sign-in)
+
+Android keeps an app's data, including WebView cookies and storage, during an upgrade only when the new APK has the **same package name** (`com.siva.tvweb`), is signed with the **same key**, and has a **higher versionCode**. Use `adb install -r` and **don't uninstall first**, because uninstalling deletes the sign-in data.
+
+Keep a copy of the signing key that built the installed APK. Without it, no future version can upgrade in place.
