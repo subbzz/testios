@@ -20,7 +20,13 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -123,12 +129,21 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(0xFF000000);
         setContentView(root);
 
+        // Loading spinner, centred, shown until the first page is visible.
+        spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleLarge);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(0xFFFFFFFF));
+        spinner.setFocusable(false);
+        root.addView(spinner, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
 
         WebView main = newWebView();
         pushWebView(main);
 
+        showSpinner();
         if (savedInstanceState != null && main.restoreState(savedInstanceState) != null) {
             // restored back/forward history after the system recreated the activity
         } else {
@@ -176,11 +191,31 @@ public class MainActivity extends Activity {
         root.removeView(wv);
         wv.stopLoading();
         wv.destroy();
+        hideSpinner();
         top().requestFocus();
     }
 
     private WebView top() {
         return stack.get(stack.size() - 1);
+    }
+
+    // ---------------------------------------------------------------- loading spinner
+
+    private static final long SPINNER_MAX_MS = 30000;   // never spin forever
+    private ProgressBar spinner;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable spinnerTimeout = this::hideSpinner;
+
+    private void showSpinner() {
+        spinner.setVisibility(View.VISIBLE);
+        spinner.bringToFront();                       // keep it above the page
+        ui.removeCallbacks(spinnerTimeout);
+        ui.postDelayed(spinnerTimeout, SPINNER_MAX_MS);
+    }
+
+    private void hideSpinner() {
+        ui.removeCallbacks(spinnerTimeout);
+        spinner.setVisibility(View.GONE);
     }
 
     private class Client extends WebViewClient {
@@ -195,12 +230,19 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (view == top()) showSpinner();
+        }
+
+        @Override
         public void onPageCommitVisible(WebView view, String url) {
+            if (view == top()) hideSpinner();          // first content is on screen
             if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            if (view == top()) hideSpinner();
             if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
             CookieManager.getInstance().flush();
         }
@@ -208,6 +250,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
+                if (view == top()) hideSpinner();
                 Toast.makeText(MainActivity.this, R.string.load_error, Toast.LENGTH_LONG).show();
             }
         }
@@ -233,6 +276,11 @@ public class MainActivity extends Activity {
     }
 
     private class Chrome extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            if (view == top() && newProgress >= 100) hideSpinner();
+        }
+
         @Override
         public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
             // Pop-up: open as a new full-screen page on top. The child keeps window.opener,
@@ -422,6 +470,11 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         saveSession();
+        // App is no longer on screen (Home, another app, screensaver): close it instead of
+        // leaving it running in the background. Sign-in and last page are already saved.
+        if (!isChangingConfigurations() && !isFinishing()) {
+            finishAndRemoveTask();
+        }
     }
 
     @Override
@@ -432,6 +485,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
         saveSession();
         for (WebView w : stack) {
             root.removeView(w);
