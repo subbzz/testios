@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">TV Web Viewer</string>
+    <string name="blocked_host">Blocked navigation to a site outside the allow-list</string>
+    <string name="load_error">Could not load the page. Check the network and press OK to retry.</string>
+</resources>
