@@ -59,6 +59,26 @@ public class MainActivity extends Activity {
     private static final long EXIT_CONFIRM_MS = 2000;
 
     /**
+     * Finds a visible, short "Skip ..." control (e.g. "Skip Intro", "Skip Recap", "Skip Credits")
+     * by its text or aria-label, clicks it and returns true; returns false if none is on screen.
+     */
+    private static final String CLICK_SKIP_JS =
+            "(function(){"
+            + "var re=/^\\s*skip(\\s+(intro|introduction|recap|credits|opening|song))?\\s*$/i;"
+            + "function vis(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;"
+            + "  if(r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)return false;"
+            + "  for(var x=e;x&&x.nodeType===1;x=x.parentElement){var cs=getComputedStyle(x);"
+            + "    if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)<0.05)return false;}"
+            + "  return true;}"
+            + "function label(e){var t=(e.getAttribute('aria-label')||e.innerText||'').trim();"
+            + "  return t.length<=30?t:'';}"
+            + "var els=document.querySelectorAll('button,[role=button],a,div,span');"
+            + "for(var i=els.length-1;i>=0;i--){var e=els[i];"
+            + "  if(re.test(label(e))&&vis(e)){"
+            + "    var b=e.closest('button,[role=button],a')||e;b.click();return true;}}"
+            + "return false;})()";
+
+    /**
      * Brings the focused/hovered tile (and the containers it sits in) in front of
      * neighbouring tiles and rows, so its expanding preview card is not drawn underneath them.
      * Generic: it does not depend on the site's class names. Installed once per document;
@@ -342,7 +362,45 @@ public class MainActivity extends Activity {
                     null);
             return true;
         }
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            return handleRight(event);
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    // ---- Right arrow: press a visible "Skip intro / recap / credits" button, else seek as usual.
+
+    /** 0 = undecided (waiting for JS), 1 = skip clicked (swallow), 2 = pass key to page. */
+    private int rightMode = 2;
+    private KeyEvent pendingRightUp;
+
+    private boolean handleRight(KeyEvent event) {
+        int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            rightMode = 0;
+            pendingRightUp = null;
+            final KeyEvent down = new KeyEvent(event);
+            top().evaluateJavascript(CLICK_SKIP_JS, result -> {
+                if ("true".equals(result)) {
+                    rightMode = 1;
+                    pendingRightUp = null;
+                } else {
+                    rightMode = 2;
+                    super.dispatchKeyEvent(down);
+                    if (pendingRightUp != null) {
+                        super.dispatchKeyEvent(pendingRightUp);
+                        pendingRightUp = null;
+                    }
+                }
+            });
+            return true;
+        }
+        if (rightMode == 0) {                         // JS has not answered yet
+            if (action == KeyEvent.ACTION_UP) pendingRightUp = new KeyEvent(event);
+            return true;
+        }
+        if (rightMode == 1) return true;              // skip was pressed: swallow repeats/up
+        return super.dispatchKeyEvent(event);         // normal right arrow (e.g. seek)
     }
 
     // ---------------------------------------------------------------- lifecycle
