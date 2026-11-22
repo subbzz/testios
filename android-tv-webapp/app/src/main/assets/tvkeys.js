@@ -187,6 +187,14 @@
       return true;
     }
     if (k === 'down') return clickSkip();
+    if (k === 'ok' && v) {
+      // During a movie (outside menu mode) OK = play/pause, whatever control has page focus
+      // (otherwise Enter would press e.g. a focused mute button).
+      try { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); } catch (x) {}
+      if (v.paused) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } else { v.pause(); }
+      wake();                                         // show the controls so the state is visible
+      return true;
+    }
     return false;
   };
 })();
