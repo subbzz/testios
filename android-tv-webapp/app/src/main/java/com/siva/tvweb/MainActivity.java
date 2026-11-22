@@ -362,19 +362,19 @@ public class MainActivity extends Activity {
                     null);
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            return handleRight(event);
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            return handleSkipKey(event);
         }
         return super.dispatchKeyEvent(event);
     }
 
-    // ---- Right arrow: press a visible "Skip intro / recap / credits" button, else seek as usual.
+    // ---- Down arrow: press a visible "Skip intro / recap / credits" button, else Down works as usual.
 
     /** 0 = undecided (waiting for JS), 1 = skip clicked (swallow), 2 = pass key to page. */
     private int rightMode = 2;
     private KeyEvent pendingRightUp;
 
-    private boolean handleRight(KeyEvent event) {
+    private boolean handleSkipKey(KeyEvent event) {
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             rightMode = 0;
@@ -400,7 +400,7 @@ public class MainActivity extends Activity {
             return true;
         }
         if (rightMode == 1) return true;              // skip was pressed: swallow repeats/up
-        return super.dispatchKeyEvent(event);         // normal right arrow (e.g. seek)
+        return super.dispatchKeyEvent(event);         // normal Down arrow
     }
 
     // ---------------------------------------------------------------- lifecycle

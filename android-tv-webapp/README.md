@@ -54,13 +54,13 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ## Remote controls (v1.1)
 
 - **Back**: one press goes back exactly one step. It leaves full-screen video first, then goes back a page, then closes a pop-up page. On the first page, press Back twice within 2 seconds to exit.
-- **Right**: presses "Skip Intro / Recap / Credits" when that button is on screen. Otherwise it behaves normally (for example, seek forward).
+- **Down**: presses "Skip Intro / Recap / Credits" when that button is on screen. Otherwise it behaves normally.
 - **Play/Pause**: toggles the page's video.
 - **D-pad / OK**: moves focus and clicks.
 
 ## Version history
 
-- **1.3 (versionCode 4)**: the remote's Right arrow presses an on-screen "Skip Intro / Recap / Credits" button when one is showing. Otherwise Right works as normal.
+- **1.3 (versionCode 4)**: the remote's Down arrow presses an on-screen "Skip Intro / Recap / Credits" button when one is showing. Otherwise Down works as normal.
 - **1.2 (versionCode 3)**: the focused or hovered movie tile, and the containers it sits in, are brought to the front, so its preview card is no longer hidden behind neighbouring tiles or rows.
 - **1.1 (versionCode 2)**: pop-ups open as a new page stacked on top instead of being blocked. Back is handled once per press. The last page reopens on the next launch. Cookies are saved to disk more often. If the web page process crashes, the app reloads instead of crashing. The blocked-site message now shows the blocked host.
 - **1.0 (versionCode 1)**: first release.
