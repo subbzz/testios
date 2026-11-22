@@ -58,6 +58,34 @@ public class MainActivity extends Activity {
     private static final String KEY_LAST_URL = "last_url";
     private static final long EXIT_CONFIRM_MS = 2000;
 
+    /**
+     * Brings the focused/hovered tile (and the containers it sits in) in front of
+     * neighbouring tiles and rows, so its expanding preview card is not drawn underneath them.
+     * Generic: it does not depend on the site's class names. Installed once per document;
+     * the listeners survive in-page (single-page-app) navigation.
+     */
+    private static final String RAISE_FOCUSED_JS =
+            "(function(){"
+            + "if(window.__tvRaise)return;window.__tvRaise=true;"
+            + "var Z='2147483000',raised=[];"
+            + "function put(e,k,v,r){r[k]=[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)];"
+            + "  e.style.setProperty(k,v,'important');}"
+            + "function lower(){raised.forEach(function(r){['z-index','position'].forEach(function(k){"
+            + "  if(!r[k])return;if(r[k][0])r.e.style.setProperty(k,r[k][0],r[k][1]);"
+            + "  else r.e.style.removeProperty(k);});});raised=[];}"
+            // already a containing block (transform etc.), so position:relative cannot shift layout
+            + "function isCB(cs){return cs.transform!=='none'||cs.filter!=='none'||cs.perspective!=='none'"
+            + "  ||/transform|filter|perspective/.test(cs.willChange)||/paint|layout|strict|content/.test(cs.contain);}"
+            + "function raise(t){if(!t||t.nodeType!==1)return;lower();"
+            + "  for(var e=t;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){"
+            + "    var cs=getComputedStyle(e),r={e:e},p=e.parentElement,"
+            + "      pd=p?getComputedStyle(p).display:'',flexItem=/flex|grid/.test(pd);"
+            + "    if(cs.position!=='static'||flexItem){put(e,'z-index',Z,r);raised.push(r);}"
+            + "    else if(isCB(cs)){put(e,'position','relative',r);put(e,'z-index',Z,r);raised.push(r);}}}"
+            + "document.addEventListener('focusin',function(ev){raise(ev.target);},true);"
+            + "document.addEventListener('pointerover',function(ev){raise(ev.target);},true);"
+            + "})();";
+
     private FrameLayout root;
     /** index 0 = main page; higher = pop-up pages stacked on top. */
     private final List<WebView> stack = new ArrayList<>();
@@ -147,7 +175,13 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
+        }
+
+        @Override
         public void onPageFinished(WebView view, String url) {
+            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
             CookieManager.getInstance().flush();
         }
 

@@ -59,6 +59,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.2 (versionCode 3)**: the focused or hovered movie tile, and the containers it sits in, are brought to the front, so its preview card is no longer hidden behind neighbouring tiles or rows.
 - **1.1 (versionCode 2)**: pop-ups open as a new page stacked on top instead of being blocked. Back is handled once per press. The last page reopens on the next launch. Cookies are saved to disk more often. If the web page process crashes, the app reloads instead of crashing. The blocked-site message now shows the blocked host.
 - **1.0 (versionCode 1)**: first release.
 
