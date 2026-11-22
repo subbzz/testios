@@ -15,7 +15,7 @@ A full-screen Android TV app that opens `https://www.hotstar.com/in` in a WebVie
 2. **Playback in a WebView is not guaranteed.** The site may detect the WebView, block it, or limit DRM-protected video (Widevine). A WebView usually gets only Widevine L3, so even when video plays, the resolution may be capped.
 3. **The remote works poorly.** The website is built for a mouse and touch, not a TV remote. Arrow keys move focus to some degree, but some controls may be hard to reach. A Bluetooth keyboard or mouse, or a phone remote app, helps.
 4. **Terms of service.** Check that using the site this way is allowed by the JioHotstar terms of service.
-5. This app does **not** use the Hotstar or JioHotstar name or logo, to avoid trademark problems. The banner is a generic play icon.
+5. This app does **not** use the Hotstar or JioHotstar name or logo, to avoid trademark problems. The banner is a generic gold star inside a circle.
 
 ## Security design
 
