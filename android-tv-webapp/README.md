@@ -63,6 +63,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.10 (versionCode 11)**: the playback log is saved automatically every 15 s while the app is open, and again when you leave it, so no button press is needed. Holding OK is also detected by time held rather than key-repeat count.
 - **1.9 (versionCode 10)**: video quality check and playback log. During a movie, hold OK for about 2 s to see the decoded resolution, page scale and available Widevine levels. A full log is saved to `files/playback-log.txt`: resolution changes, the DRM level the site requested and was granted, and the paths of video file requests (no query strings or tokens). Read it with `adb shell run-as com.siva.tvweb cat files/playback-log.txt`.
 - **1.8 (versionCode 9)**: stronger fix for tile info pop-ups hidden behind neighbouring tiles. It no longer needs real focus or hover, rechecks after every arrow key and OK, and brings any covered card with a Play button to the front. Holding OK for about 2 s saves a layout-only diagnostic report.
 - **1.7 (versionCode 8)**: when OK opens a panel (such as audio/subtitle languages), the highlight moves into it, starting on the current selection. Arrows stay inside the panel, and Up/Down stay in the same column. Back closes the panel and returns to the top menu. List items that are plain text are now recognised.

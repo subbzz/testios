@@ -452,25 +452,43 @@ public class MainActivity extends Activity {
      * to the app's private storage. Read it with:
      *   adb shell run-as com.siva.tvweb cat files/layout-report.txt
      */
-    private void showVideoStatsOrReport() {
-        top().evaluateJavascript(statsJs + "\n;window.__tvStats()", result -> {
+    // ---- automatic playback log: saved every 15 s while the app is on screen
+    private static final long AUTO_LOG_MS = 15000;
+    private final Runnable autoLog = new Runnable() {
+        @Override
+        public void run() {
+            savePlaybackLog(null);
+            ui.postDelayed(this, AUTO_LOG_MS);
+        }
+    };
+
+    /** Writes files/playback-log.txt; then hands the on-screen summary to {@code done}. */
+    private void savePlaybackLog(java.util.function.Consumer<String> done) {
+        if (stack.isEmpty()) return;
+        String call = statsJs + "\n;(window.__tvStats() || ('NO_VIDEO_IN_MAIN_PAGE iframes='"
+                + " + document.querySelectorAll('iframe').length"
+                + " + ' videos=' + document.querySelectorAll('video').length"
+                + " + '\\n--- playback log ---\\n' + (window.__tvLogText ? window.__tvLogText() : '')))";
+        top().evaluateJavascript(call, result -> {
             String text = decodeJsString(result);
-            if (text.isEmpty()) {
-                saveLayoutReport();
-                return;
-            }
             String full = "App " + BuildConfig.VERSION_NAME + "\n" + text
                     + "\n\n--- video file requests (paths only, no query strings) ---\n" + netLogText();
             boolean saved = writePrivateFile("playback-log.txt", full);
-            int cut = text.indexOf("\n\n--- playback log ---");
-            String summary = (cut > 0 ? text.substring(0, cut) : text)
-                    + (saved ? "\n\n" + getString(R.string.playback_log_saved) : "");
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle(R.string.video_stats_title)
-                    .setMessage(summary)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
+            if (done != null) {
+                int cut = text.indexOf("\n--- playback log ---");
+                done.accept((cut > 0 ? text.substring(0, cut).trim() : text)
+                        + (saved ? "\n\n" + getString(R.string.playback_log_saved) : ""));
+            }
         });
+    }
+
+    private void showVideoStatsOrReport() {
+        savePlaybackLog(summary -> new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.video_stats_title)
+                .setMessage(summary)
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
+        saveLayoutReport();
     }
 
     private static String decodeJsString(String result) {
@@ -533,9 +551,16 @@ public class MainActivity extends Activity {
     private final Map<Integer, Integer> keyMode = new HashMap<>();
     private final Map<Integer, KeyEvent> pendingUp = new HashMap<>();
 
+    private long okDownAt = 0;
+    private boolean okLongDone = false;
+
     private boolean routeKey(KeyEvent event, String name) {
         final int code = event.getKeyCode();
         int action = event.getAction();
+        if ("ok".equals(name) && action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            okDownAt = event.getDownTime();
+            okLongDone = false;
+        }
         if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             keyMode.put(code, 0);
             pendingUp.remove(code);
@@ -558,8 +583,14 @@ public class MainActivity extends Activity {
         }
         // Hold OK for about 2 seconds: during a movie show the video quality check,
         // otherwise save the layout-only diagnostic report.
-        if ("ok".equals(name) && action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 30) {
-            showVideoStatsOrReport();
+        if ("ok".equals(name) && action == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                okDownAt = event.getDownTime();
+                okLongDone = false;
+            } else if (!okLongDone && event.getEventTime() - okDownAt >= 1800) {
+                okLongDone = true;                    // once per press, whatever the repeat rate
+                showVideoStatsOrReport();
+            }
         }
         Integer mode = keyMode.get(code);
         if (mode == null) return super.dispatchKeyEvent(event);
@@ -582,6 +613,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        ui.removeCallbacks(autoLog);
+        savePlaybackLog(null);
         for (WebView w : stack) w.onPause();
         saveSession();
     }
@@ -600,6 +633,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ui.removeCallbacks(autoLog);
+        ui.postDelayed(autoLog, AUTO_LOG_MS);
         for (WebView w : stack) w.onResume();
     }
 
