@@ -10,8 +10,8 @@ android {
         applicationId 'com.siva.tvweb'
         minSdk 24          // Chromecast with Google TV / Google TV Streamer run Android TV 10+
         targetSdk 35
-        versionCode 13
-        versionName '1.12'
+        versionCode 14
+        versionName '1.13'
     }
 
     buildTypes {

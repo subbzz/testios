@@ -74,16 +74,23 @@
         L('ladder (video set ' + i + '): ' + info.map(function (x) {
           return 'id=' + x.id + ' ' + x.w + 'x' + x.h + ' ' + Math.round(x.bw / 1000) + 'kbps';
         }).join(' | '));
+        // v1.13 (Siva's choice: "1080p only"): keep exactly ONE level per video set — the
+        // lowest-bitrate level at the set's top resolution (1080p at 2.2 Mbps here; the 4.1 Mbps
+        // 1080p level caused dropped frames). Lower resolutions are hidden so the player cannot
+        // fall back to a blurry picture. A title without 1080p keeps its own top resolution.
         var maxH = Math.max.apply(null, info.map(function (x) { return x.h; }));
-        var top = info.filter(function (x) { return x.h === maxH; });
-        if (maxH > 0 && top.length >= 2) {
-          var drop = top[top.length - 1];          // highest bitrate at the top resolution
-          drop.el.parentNode.removeChild(drop.el);
+        if (!(maxH > 0)) { L('ladder: no resolution info, nothing hidden'); continue; }
+        var keep = info.filter(function (x) { return x.h === maxH; })[0];   // lowest bitrate at top res
+        var hidden = [];
+        info.forEach(function (x) {
+          if (x !== keep) { x.el.parentNode.removeChild(x.el); hidden.push(x); }
+        });
+        if (hidden.length) {
           changed = true;
-          L('ladder: hid id=' + drop.id + ' ' + drop.w + 'x' + drop.h + ' ' + Math.round(drop.bw / 1000) +
-            'kbps; kept ' + (top.length - 1) + ' other ' + maxH + 'p level(s)');
+          L('ladder: kept only id=' + keep.id + ' ' + keep.w + 'x' + keep.h + ' ' + Math.round(keep.bw / 1000) +
+            'kbps; hid ' + hidden.map(function (x) { return x.h + 'p/' + Math.round(x.bw / 1000) + 'kbps'; }).join(', '));
         } else {
-          L('ladder: only one ' + maxH + 'p level, nothing hidden');
+          L('ladder: single level ' + maxH + 'p, nothing hidden');
         }
       }
       return changed ? new XMLSerializer().serializeToString(doc) : text;
