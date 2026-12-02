@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
         tvKeysJs = readAsset("tvkeys.js");
         raiseJs = readAsset("raise.js");
         diagJs = readAsset("diag.js");
+        statsJs = readAsset("stats.js");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -120,6 +121,8 @@ public class MainActivity extends Activity {
     private String raiseJs = "";
     /** Layout-only diagnostic report (assets/diag.js). */
     private String diagJs = "";
+    /** Video quality check (assets/stats.js). */
+    private String statsJs = "";
 
     private String readAsset(String name) {
         try (InputStream in = getAssets().open(name)) {
@@ -225,7 +228,10 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             if (view == top()) hideSpinner();
-            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(raiseJs, null);
+            if (isAllowed(Uri.parse(url))) {
+                view.evaluateJavascript(raiseJs, null);
+                view.evaluateJavascript(statsJs, null);
+            }
             CookieManager.getInstance().flush();
         }
 
@@ -407,6 +413,40 @@ public class MainActivity extends Activity {
      * to the app's private storage. Read it with:
      *   adb shell run-as com.siva.tvweb cat files/layout-report.txt
      */
+    private void showVideoStatsOrReport() {
+        top().evaluateJavascript(statsJs + "\n;window.__tvStats()", result -> {
+            String text = decodeJsString(result);
+            if (text.isEmpty()) {
+                saveLayoutReport();
+                return;
+            }
+            writePrivateFile("video-stats.txt", text);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.video_stats_title)
+                    .setMessage(text)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        });
+    }
+
+    private static String decodeJsString(String result) {
+        if (result == null || "null".equals(result)) return "";
+        try {
+            return new org.json.JSONArray("[" + result + "]").getString(0);
+        } catch (Exception e) {
+            return result;
+        }
+    }
+
+    private boolean writePrivateFile(String name, String text) {
+        try (java.io.FileOutputStream out = openFileOutput(name, MODE_PRIVATE)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private void saveLayoutReport() {
         top().evaluateJavascript(diagJs, result -> {
             String text;
@@ -472,9 +512,10 @@ public class MainActivity extends Activity {
             });
             return true;
         }
-        // Hold OK for about 2 seconds: save a layout-only diagnostic report.
+        // Hold OK for about 2 seconds: during a movie show the video quality check,
+        // otherwise save the layout-only diagnostic report.
         if ("ok".equals(name) && action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 30) {
-            saveLayoutReport();
+            showVideoStatsOrReport();
         }
         Integer mode = keyMode.get(code);
         if (mode == null) return super.dispatchKeyEvent(event);
