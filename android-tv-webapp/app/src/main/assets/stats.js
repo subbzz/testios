@@ -237,6 +237,29 @@
 
   window.__tvLogText = function () { return log.join('\n'); };
 
+  // ---- picture zoom (v1.17): removes black bars that are part of the video picture
+  // (films wider than 16:9). Zooms the whole picture in, trimming a little at the sides.
+  var ZOOMS = [1, 1.15, 1.33], ZNAMES = ['Normal', 'Zoom 1 (x1.15)', 'Zoom 2 (x1.33)'];
+  var zi = 0;
+  try { zi = Math.max(0, Math.min(ZOOMS.length - 1, parseInt(localStorage.getItem('__tvZoom') || '0', 10) || 0)); } catch (e) {}
+  function applyZoom(v) {
+    if (zi === 0) {
+      v.style.removeProperty('transform');
+      v.style.removeProperty('transform-origin');
+    } else {
+      v.style.setProperty('transform', 'scale(' + ZOOMS[zi] + ')', 'important');
+      v.style.setProperty('transform-origin', 'center center', 'important');
+    }
+  }
+  setInterval(function () { document.querySelectorAll('video').forEach(applyZoom); }, 1000);
+  window.__tvZoom = function () {
+    zi = (zi + 1) % ZOOMS.length;
+    try { localStorage.setItem('__tvZoom', String(zi)); } catch (e) {}
+    document.querySelectorAll('video').forEach(applyZoom);
+    L('zoom set to ' + ZNAMES[zi]);
+    return ZNAMES[zi];
+  };
+
   function mainVideo() {
     var best = null, area = 0;
     document.querySelectorAll('video').forEach(function (v) {

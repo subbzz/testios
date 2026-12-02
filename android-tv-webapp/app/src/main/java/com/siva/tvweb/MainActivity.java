@@ -593,6 +593,8 @@ public class MainActivity extends Activity {
     private final Map<Integer, Integer> keyMode = new HashMap<>();
     private final Map<Integer, KeyEvent> pendingUp = new HashMap<>();
 
+    private long downDownAt = 0;
+    private boolean downLongDone = false;
     private long okDownAt = 0;
     private boolean okLongDone = false;
 
@@ -632,6 +634,21 @@ public class MainActivity extends Activity {
             } else if (!okLongDone && event.getEventTime() - okDownAt >= 1800) {
                 okLongDone = true;                    // once per press, whatever the repeat rate
                 showVideoStatsOrReport();
+            }
+        }
+        // Hold Down for about 2 seconds: cycle picture zoom (Normal / x1.15 / x1.33).
+        if ("down".equals(name) && action == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                downDownAt = event.getDownTime();
+                downLongDone = false;
+            } else if (!downLongDone && event.getEventTime() - downDownAt >= 1800) {
+                downLongDone = true;
+                top().evaluateJavascript(statsJs + "\n;window.__tvZoom ? window.__tvZoom() : ''", result -> {
+                    String label = decodeJsString(result);
+                    if (!label.isEmpty()) {
+                        Toast.makeText(this, getString(R.string.zoom_label, label), Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
         }
         Integer mode = keyMode.get(code);

@@ -57,12 +57,14 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - **Up (during a movie)**: opens player menu mode. A white highlight goes on the top menu (Audio & Subtitles and so on). Arrows move it, **OK** selects, and **Back** (or Down from the bottom item) returns to the movie. It leaves the menu automatically after 12 s without a key press.
 - **OK / centre (during a movie)**: play / pause. In player menu mode, it selects the highlighted item instead.
 - **Down**: presses "Skip Intro / Recap / Credits" when that button is on screen. Otherwise it behaves normally.
+- **Hold Down (about 2 s, during a movie)**: picture zoom: Normal / ×1.15 / ×1.33.
 - **Play/Pause**: toggles the page's video.
 - **Home**: closes the app completely. The next launch reopens the last page, still signed in.
 - **D-pad / OK**: moves focus and clicks.
 
 ## Version history
 
+- **1.17 (versionCode 18)**: picture zoom. During a movie, hold Down for about 2 s to cycle Normal → Zoom 1 (×1.15) → Zoom 2 (×1.33) to remove black bars that are part of wide films. The choice is remembered.
 - **1.16 (versionCode 17)**: read-ahead. When the player requests video piece N, the app pre-downloads the next 24 pieces (~1.5 minutes) in parallel into temporary storage (max 200 MB) and hands them over instantly when asked. This absorbs slow patches on the international route without lowering quality (1080p at 4.1 Mbps only). If the server refuses pre-downloads, it stops after 3 attempts and playback carries on as normal.
 - **1.15 (versionCode 16)**: levels taller than the screen (e.g. 4K on a 1080p projector) are never chosen, and the log says whether any were offered. The "time to reach 1080p" line is fixed. The log is saved only when leaving the app or holding OK (no more 15-second saves).
 - **1.14 (versionCode 15)**: 1080p only, at the highest bitrate. The player is offered just the highest-bitrate level at the top resolution (1080p at 4.1 Mbps on JioHotstar), to test whether the Chromecast plays it cleanly. Dropped frames are shown in the log.
