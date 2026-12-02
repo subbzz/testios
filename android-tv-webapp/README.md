@@ -63,6 +63,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.16 (versionCode 17)**: read-ahead. When the player requests video piece N, the app pre-downloads the next 24 pieces (~1.5 minutes) in parallel into temporary storage (max 200 MB) and hands them over instantly when asked. This absorbs slow patches on the international route without lowering quality (1080p at 4.1 Mbps only). If the server refuses pre-downloads, it stops after 3 attempts and playback carries on as normal.
 - **1.15 (versionCode 16)**: levels taller than the screen (e.g. 4K on a 1080p projector) are never chosen, and the log says whether any were offered. The "time to reach 1080p" line is fixed. The log is saved only when leaving the app or holding OK (no more 15-second saves).
 - **1.14 (versionCode 15)**: 1080p only, at the highest bitrate. The player is offered just the highest-bitrate level at the top resolution (1080p at 4.1 Mbps on JioHotstar), to test whether the Chromecast plays it cleanly. Dropped frames are shown in the log.
 - **1.13 (versionCode 14)**: 1080p only. In each video set, the player is offered just one level: the lowest-bitrate level at the top resolution (1080p at 2.2 Mbps on JioHotstar), so it can't fall back to a blurry picture. Titles without 1080p keep their own top resolution. Audio and subtitles are untouched.

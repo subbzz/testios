@@ -97,6 +97,10 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         tvKeysJs = readAsset("tvkeys.js");
+        // Read ahead up to 24 segments (~1.5 min at 4 s each) with 4 parallel connections,
+        // max 200 MB of temporary storage, cleared on exit.
+        prefetcher = new SegmentPrefetcher(new java.io.File(getCacheDir(), "readahead"),
+                24, 4, 200L * 1024 * 1024, 15000, this::netLog);
         raiseJs = readAsset("raise.js");
         diagJs = readAsset("diag.js");
         statsJs = readAsset("stats.js");
@@ -130,6 +134,20 @@ public class MainActivity extends Activity {
     private static final int NET_LOG_MAX = 400;
     private final java.util.ArrayDeque<String> netLogLines = new java.util.ArrayDeque<>();
     private final long startedAt = SystemClock.elapsedRealtime();
+
+    // ---- read-ahead (v1.16)
+    private SegmentPrefetcher prefetcher;
+    /** origin of the page (e.g. https://www.hotstar.com), used for CORS on served segments */
+    private volatile String pageOrigin;
+
+    private void rememberOrigin(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            if (u.getScheme() != null && u.getHost() != null && isAllowed(u)) {
+                pageOrigin = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
+            }
+        } catch (Exception ignored) { }
+    }
 
     private void netLog(String line) {
         String stamped = String.format(java.util.Locale.US, "[%.1fs] %s",
@@ -238,6 +256,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            rememberOrigin(url);
             if (view == top()) showSpinner();
         }
 
@@ -253,6 +272,27 @@ public class MainActivity extends Activity {
             if (MEDIA_PATH.matcher(lower).find()) {
                 if (path.length() > 160) path = "…" + path.substring(path.length() - 160);
                 netLog(request.getMethod() + " " + u.getHost() + path);
+            }
+            // v1.16 read-ahead: serve numbered video/audio segments from the local store when
+            // they were pre-downloaded; otherwise the WebView fetches them as normal.
+            if (prefetcher != null && "GET".equalsIgnoreCase(request.getMethod()) && isAllowed(u)) {
+                String url = u.toString();
+                SegmentPrefetcher.Hit hit = prefetcher.onRequest(url, request.getRequestHeaders(),
+                        CookieManager.getInstance().getCookie(url));
+                if (hit != null) {
+                    java.util.Map<String, String> h = new java.util.HashMap<>(hit.headers);
+                    boolean hasAcao = false;
+                    for (String k : h.keySet()) if ("access-control-allow-origin".equalsIgnoreCase(k)) hasAcao = true;
+                    if (!hasAcao) {
+                        String origin = null;
+                        for (java.util.Map.Entry<String, String> e : request.getRequestHeaders().entrySet()) {
+                            if ("origin".equalsIgnoreCase(e.getKey())) origin = e.getValue();
+                        }
+                        if (origin == null) origin = pageOrigin;
+                        if (origin != null) h.put("Access-Control-Allow-Origin", origin);
+                    }
+                    return new android.webkit.WebResourceResponse(hit.mimeType, null, 200, "OK", h, hit.body);
+                }
             }
             return null;
         }
@@ -473,6 +513,7 @@ public class MainActivity extends Activity {
         top().evaluateJavascript(call, result -> {
             String text = decodeJsString(result);
             String full = "App " + BuildConfig.VERSION_NAME + "\n" + text
+                    + "\n\n" + (prefetcher != null ? prefetcher.stats() : "read-ahead: off")
                     + "\n\n--- video file requests (paths only, no query strings) ---\n" + netLogText();
             boolean saved = writePrivateFile("playback-log.txt", full);
             if (done != null) {
@@ -641,6 +682,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
+        if (prefetcher != null) prefetcher.shutdown();
         saveSession();
         for (WebView w : stack) {
             root.removeView(w);
