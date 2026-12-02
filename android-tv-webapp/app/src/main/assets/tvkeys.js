@@ -322,7 +322,12 @@
       }, 250);
       return true;
     }
-    if (k === 'down') return clickSkip();
+    if (k === 'down') {
+      // During a movie never pass Down to the player (it would lower the volume); Down only
+      // presses Skip Intro when shown, and holding it changes the picture zoom (handled by the app).
+      if (clickSkip()) return true;
+      return !!v;
+    }
     if (k === 'ok' && v) {
       // During a movie (outside menu mode) OK = play/pause, whatever control has page focus
       // (otherwise Enter would press e.g. a focused mute button).
