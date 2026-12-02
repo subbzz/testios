@@ -63,6 +63,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.8 (versionCode 9)**: stronger fix for tile info pop-ups hidden behind neighbouring tiles. It no longer needs real focus or hover, rechecks after every arrow key and OK, and brings any covered card with a Play button to the front. Holding OK for about 2 s saves a layout-only diagnostic report.
 - **1.7 (versionCode 8)**: when OK opens a panel (such as audio/subtitle languages), the highlight moves into it, starting on the current selection. Arrows stay inside the panel, and Up/Down stay in the same column. Back closes the panel and returns to the top menu. List items that are plain text are now recognised.
 - **1.6 (versionCode 7)**: during a movie (outside menu mode), OK / centre always plays or pauses, instead of pressing whichever player button had focus (such as mute).
 - **1.5 (versionCode 6)**: player menu mode. During a movie, Up shows the controls and highlights the top menu (no volume change). The arrows move the highlight, OK selects and Back leaves the menu. Works inside panels such as Audio & Subtitles.
@@ -71,6 +72,16 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - **1.2 (versionCode 3)**: the focused or hovered movie tile, and the containers it sits in, are brought to the front, so its preview card is no longer hidden behind neighbouring tiles or rows.
 - **1.1 (versionCode 2)**: pop-ups open as a new page stacked on top instead of being blocked. Back is handled once per press. The last page reopens on the next launch. Cookies are saved to disk more often. If the web page process crashes, the app reloads instead of crashing. The blocked-site message now shows the blocked host.
 - **1.0 (versionCode 1)**: first release.
+
+## Layout diagnostic report
+
+If a tile's info pop-up is still hidden, open it so it shows wrongly, then **hold OK for about 2 seconds** until "Layout report saved" appears. Read the report with:
+
+```bash
+adb shell run-as com.siva.tvweb cat files/layout-report.txt
+```
+
+The report holds only layout data: element types, class names, sizes and layering CSS. It contains no text, titles, links, images, cookies or account data. It stays in the app's private storage and is never sent anywhere.
 
 ## Upgrading in place (keeps your sign-in)
 

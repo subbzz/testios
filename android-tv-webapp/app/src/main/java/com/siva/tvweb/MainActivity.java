@@ -70,33 +70,6 @@ public class MainActivity extends Activity {
     private static final String KEY_LAST_URL = "last_url";
     private static final long EXIT_CONFIRM_MS = 2000;
 
-    /**
-     * Brings the focused/hovered tile (and the containers it sits in) in front of
-     * neighbouring tiles and rows, so its expanding preview card is not drawn underneath them.
-     * Generic: it does not depend on the site's class names. Installed once per document;
-     * the listeners survive in-page (single-page-app) navigation.
-     */
-    private static final String RAISE_FOCUSED_JS =
-            "(function(){"
-            + "if(window.__tvRaise)return;window.__tvRaise=true;"
-            + "var Z='2147483000',raised=[];"
-            + "function put(e,k,v,r){r[k]=[e.style.getPropertyValue(k),e.style.getPropertyPriority(k)];"
-            + "  e.style.setProperty(k,v,'important');}"
-            + "function lower(){raised.forEach(function(r){['z-index','position'].forEach(function(k){"
-            + "  if(!r[k])return;if(r[k][0])r.e.style.setProperty(k,r[k][0],r[k][1]);"
-            + "  else r.e.style.removeProperty(k);});});raised=[];}"
-            // already a containing block (transform etc.), so position:relative cannot shift layout
-            + "function isCB(cs){return cs.transform!=='none'||cs.filter!=='none'||cs.perspective!=='none'"
-            + "  ||/transform|filter|perspective/.test(cs.willChange)||/paint|layout|strict|content/.test(cs.contain);}"
-            + "function raise(t){if(!t||t.nodeType!==1)return;lower();"
-            + "  for(var e=t;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){"
-            + "    var cs=getComputedStyle(e),r={e:e},p=e.parentElement,"
-            + "      pd=p?getComputedStyle(p).display:'',flexItem=/flex|grid/.test(pd);"
-            + "    if(cs.position!=='static'||flexItem){put(e,'z-index',Z,r);raised.push(r);}"
-            + "    else if(isCB(cs)){put(e,'position','relative',r);put(e,'z-index',Z,r);raised.push(r);}}}"
-            + "document.addEventListener('focusin',function(ev){raise(ev.target);},true);"
-            + "document.addEventListener('pointerover',function(ev){raise(ev.target);},true);"
-            + "})();";
 
     private FrameLayout root;
     /** index 0 = main page; higher = pop-up pages stacked on top. */
@@ -124,6 +97,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         tvKeysJs = readAsset("tvkeys.js");
+        raiseJs = readAsset("raise.js");
+        diagJs = readAsset("diag.js");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -141,6 +116,10 @@ public class MainActivity extends Activity {
 
     /** Remote-control helper script (assets/tvkeys.js), injected on demand. */
     private String tvKeysJs = "";
+    /** Keeps the selected tile / info pop-up in front (assets/raise.js). */
+    private String raiseJs = "";
+    /** Layout-only diagnostic report (assets/diag.js). */
+    private String diagJs = "";
 
     private String readAsset(String name) {
         try (InputStream in = getAssets().open(name)) {
@@ -240,13 +219,13 @@ public class MainActivity extends Activity {
         @Override
         public void onPageCommitVisible(WebView view, String url) {
             if (view == top()) hideSpinner();          // first content is on screen
-            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
+            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(raiseJs, null);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
             if (view == top()) hideSpinner();
-            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(RAISE_FOCUSED_JS, null);
+            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(raiseJs, null);
             CookieManager.getInstance().flush();
         }
 
@@ -423,6 +402,28 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    /**
+     * Saves a layout-only report (no text, titles, links or account data; see assets/diag.js)
+     * to the app's private storage. Read it with:
+     *   adb shell run-as com.siva.tvweb cat files/layout-report.txt
+     */
+    private void saveLayoutReport() {
+        top().evaluateJavascript(diagJs, result -> {
+            String text;
+            try {
+                text = new org.json.JSONArray("[" + result + "]").getString(0);
+            } catch (Exception e) {
+                text = String.valueOf(result);
+            }
+            try (java.io.FileOutputStream out = openFileOutput("layout-report.txt", MODE_PRIVATE)) {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+                Toast.makeText(this, R.string.report_saved, Toast.LENGTH_LONG).show();
+            } catch (IOException e) {
+                Toast.makeText(this, R.string.report_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     private static String keyName(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: return "up";
@@ -464,9 +465,16 @@ public class MainActivity extends Activity {
                     super.dispatchKeyEvent(down);
                     KeyEvent up = pendingUp.remove(code);
                     if (up != null) super.dispatchKeyEvent(up);
+                    // The page may have moved its highlight or opened a tile's details:
+                    // bring the selected tile / pop-up to the front.
+                    top().evaluateJavascript(raiseJs + "\n;window.__tvRaiseNow&&window.__tvRaiseNow()", null);
                 }
             });
             return true;
+        }
+        // Hold OK for about 2 seconds: save a layout-only diagnostic report.
+        if ("ok".equals(name) && action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 30) {
+            saveLayoutReport();
         }
         Integer mode = keyMode.get(code);
         if (mode == null) return super.dispatchKeyEvent(event);
