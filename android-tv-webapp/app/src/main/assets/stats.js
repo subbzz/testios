@@ -19,11 +19,32 @@
   probe('HW_SECURE_ALL', 'hw');      // hardware DRM (Widevine L1)
 
   // ---- playback log (kept in memory, newest 300 lines)
-  var t0 = Date.now(), log = [];
+  var t0 = Date.now(), log = [], firstPlayAt = 0, reached1080 = '';
   function L(msg) {
     log.push('[' + ((Date.now() - t0) / 1000).toFixed(1) + 's] ' + msg);
     if (log.length > 300) log.shift();
   }
+
+  // ---- start-up quality experiment (v1.11)
+  // Some web players pick their STARTING quality from the browser's Network Information API.
+  // Log what the WebView reports, then report a fast connection so playback can start higher.
+  // The player still measures real throughput afterwards and adapts down if needed.
+  try {
+    var nc = navigator.connection;
+    if (nc && !window.__tvNetHint) {
+      window.__tvNetHint = true;
+      L('connection reported by WebView: downlink=' + nc.downlink + 'Mbps effectiveType=' +
+        nc.effectiveType + ' rtt=' + nc.rtt + 'ms saveData=' + nc.saveData);
+      var proto = Object.getPrototypeOf(nc);
+      var hint = { downlink: 50, effectiveType: '4g', rtt: 20, saveData: false, downlinkMax: Infinity };
+      Object.keys(hint).forEach(function (k) {
+        try { Object.defineProperty(proto, k, { configurable: true, get: function () { return hint[k]; } }); } catch (e) {}
+      });
+      L('connection now reported to page: downlink=' + nc.downlink + 'Mbps effectiveType=' + nc.effectiveType);
+    } else if (!nc) {
+      L('connection info: not available in this WebView');
+    }
+  } catch (e) { L('connection hint failed: ' + e); }
 
   // Record what DRM configuration the site asks for, and whether it was granted.
   if (navigator.requestMediaKeySystemAccess && !navigator.__tvWrapped) {
@@ -61,8 +82,13 @@
       if (v.videoWidth !== lastW || v.videoHeight !== lastH) {
         lastW = v.videoWidth; lastH = v.videoHeight;
         L(tag + ' resolution now ' + lastW + 'x' + lastH);
+        if (lastH >= 1080 && firstPlayAt && !reached1080) {
+          reached1080 = ((Date.now() - firstPlayAt) / 1000).toFixed(1);
+          L('*** reached 1080p ' + reached1080 + 's after playback started');
+        }
       }
     }
+    v.addEventListener('playing', function () { if (!firstPlayAt) firstPlayAt = Date.now(); });
     ['loadedmetadata', 'resize'].forEach(function (ev) { v.addEventListener(ev, function () { res(ev); }); });
     ['play', 'pause', 'waiting', 'stalled', 'ended', 'error'].forEach(function (ev) {
       v.addEventListener(ev, function () { L('video ' + ev); });
@@ -103,6 +129,7 @@
       'Player size on page: ' + Math.round(r.width) + ' x ' + Math.round(r.height) + ' web px',
       'Page layout size: ' + innerWidth + ' x ' + innerHeight + ' web px, pixel scale ' + devicePixelRatio,
       'Screen: ' + Math.round(screen.width * devicePixelRatio) + ' x ' + Math.round(screen.height * devicePixelRatio) + ' px',
+      'Time to reach 1080p after playback started: ' + (reached1080 ? reached1080 + ' s' : (firstPlayAt ? 'not yet' : 'not started')),
       'Hardware DRM (Widevine L1) available: ' + eme.hw,
       'Software DRM (Widevine L3) available: ' + eme.sw
     ];
