@@ -63,6 +63,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ## Version history
 
+- **1.15 (versionCode 16)**: levels taller than the screen (e.g. 4K on a 1080p projector) are never chosen, and the log says whether any were offered. The "time to reach 1080p" line is fixed. The log is saved only when leaving the app or holding OK (no more 15-second saves).
 - **1.14 (versionCode 15)**: 1080p only, at the highest bitrate. The player is offered just the highest-bitrate level at the top resolution (1080p at 4.1 Mbps on JioHotstar), to test whether the Chromecast plays it cleanly. Dropped frames are shown in the log.
 - **1.13 (versionCode 14)**: 1080p only. In each video set, the player is offered just one level: the lowest-bitrate level at the top resolution (1080p at 2.2 Mbps on JioHotstar), so it can't fall back to a blurry picture. Titles without 1080p keep their own top resolution. Audio and subtitles are untouched.
 - **1.12 (versionCode 13)**: the quality ladder (resolution and bitrate of every level) is read from the video manifest and logged. Where there are two or more levels at the top resolution, only the highest-bitrate one is hidden, because it caused dropped frames and a fall back to 480p. Full 1080p remains, and the speed hint is kept.

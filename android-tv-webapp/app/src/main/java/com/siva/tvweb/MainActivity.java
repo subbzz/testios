@@ -452,7 +452,8 @@ public class MainActivity extends Activity {
      * to the app's private storage. Read it with:
      *   adb shell run-as com.siva.tvweb cat files/layout-report.txt
      */
-    // ---- automatic playback log: saved every 15 s while the app is on screen
+    // ---- playback log: saved when the app leaves the screen (onPause) or on holding OK.
+    //      (v1.10-v1.14 also saved every 15 s; the periodic task is no longer scheduled.)
     private static final long AUTO_LOG_MS = 15000;
     private final Runnable autoLog = new Runnable() {
         @Override
@@ -633,8 +634,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        ui.removeCallbacks(autoLog);
-        ui.postDelayed(autoLog, AUTO_LOG_MS);
+        ui.removeCallbacks(autoLog);   // v1.15: no periodic saving; saved on leave / hold OK
         for (WebView w : stack) w.onResume();
     }
 

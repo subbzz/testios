@@ -77,11 +77,22 @@
         // "1080p only": keep exactly ONE level per video set at the set's top resolution.
         // Lower resolutions are hidden so the player cannot
         // fall back to a blurry picture. A title without 1080p keeps its own top resolution.
-        var maxH = Math.max.apply(null, info.map(function (x) { return x.h; }));
+        // v1.15: never pick a level taller than the screen (e.g. 2160p on a 1080p projector):
+        // it could not be shown and may be too heavy to decode.
+        var screenH = Math.round(screen.height * devicePixelRatio) || 1080;
+        var above = info.filter(function (x) { return x.h > screenH; });
+        if (above.length) {
+          L('ladder: offers above screen ' + screenH + 'p: ' + above.map(function (x) { return x.h + 'p/' + Math.round(x.bw / 1000) + 'kbps'; }).join(', '));
+        } else {
+          L('ladder: nothing above ' + screenH + 'p offered');
+        }
+        var fits = info.filter(function (x) { return x.h <= screenH; });
+        if (!fits.length) fits = info;                     // nothing fits: fall back to all levels
+        var maxH = Math.max.apply(null, fits.map(function (x) { return x.h; }));
         if (!(maxH > 0)) { L('ladder: no resolution info, nothing hidden'); continue; }
         // v1.14 (Siva's choice: "highest first"): keep the HIGHEST-bitrate level at the top
         // resolution (1080p at 4.1 Mbps here). The log's dropped-frame counts show if it plays cleanly.
-        var topLevels = info.filter(function (x) { return x.h === maxH; });
+        var topLevels = fits.filter(function (x) { return x.h === maxH; });
         var keep = topLevels[topLevels.length - 1];                         // highest bitrate at top res
         var hidden = [];
         info.forEach(function (x) {
@@ -197,7 +208,14 @@
         }
       }
     }
-    v.addEventListener('playing', function () { if (!firstPlayAt) firstPlayAt = Date.now(); });
+    v.addEventListener('playing', function () {
+      if (firstPlayAt) return;
+      firstPlayAt = Date.now();
+      if (v.videoHeight >= 1080 && !reached1080) {
+        reached1080 = '0.0';
+        L('*** already 1080p when playback started');
+      }
+    });
     ['loadedmetadata', 'resize'].forEach(function (ev) { v.addEventListener(ev, function () { res(ev); }); });
     ['play', 'pause', 'waiting', 'stalled', 'ended', 'error'].forEach(function (ev) {
       v.addEventListener(ev, function () { L('video ' + ev); });
