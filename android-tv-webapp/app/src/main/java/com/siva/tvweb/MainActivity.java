@@ -124,6 +124,28 @@ public class MainActivity extends Activity {
     /** Video quality check (assets/stats.js). */
     private String statsJs = "";
 
+    // ---- network part of the playback log (paths of media requests only)
+    private static final java.util.regex.Pattern MEDIA_PATH = java.util.regex.Pattern.compile(
+            "\\.(m3u8|mpd|m4s|m4v|m4a|mp4|ts|cmfv|cmfa|vtt)$|manifest|playlist|licen[cs]e|widevine|/drm");
+    private static final int NET_LOG_MAX = 400;
+    private final java.util.ArrayDeque<String> netLogLines = new java.util.ArrayDeque<>();
+    private final long startedAt = SystemClock.elapsedRealtime();
+
+    private void netLog(String line) {
+        String stamped = String.format(java.util.Locale.US, "[%.1fs] %s",
+                (SystemClock.elapsedRealtime() - startedAt) / 1000.0, line);
+        synchronized (netLogLines) {
+            netLogLines.addLast(stamped);
+            while (netLogLines.size() > NET_LOG_MAX) netLogLines.removeFirst();
+        }
+    }
+
+    private String netLogText() {
+        synchronized (netLogLines) {
+            return String.join("\n", netLogLines);
+        }
+    }
+
     private String readAsset(String name) {
         try (InputStream in = getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -219,9 +241,26 @@ public class MainActivity extends Activity {
             if (view == top()) showSpinner();
         }
 
+        /**
+         * Playback log only: records the PATH (no query string, so no tokens) of video
+         * manifest / segment / licence requests. Never changes or blocks the request.
+         */
+        @Override
+        public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri u = request.getUrl();
+            String path = u.getPath() == null ? "" : u.getPath();
+            String lower = path.toLowerCase();
+            if (MEDIA_PATH.matcher(lower).find()) {
+                if (path.length() > 160) path = "…" + path.substring(path.length() - 160);
+                netLog(request.getMethod() + " " + u.getHost() + path);
+            }
+            return null;
+        }
+
         @Override
         public void onPageCommitVisible(WebView view, String url) {
             if (view == top()) hideSpinner();          // first content is on screen
+            if (isAllowed(Uri.parse(url))) view.evaluateJavascript(statsJs, null);
             if (isAllowed(Uri.parse(url))) view.evaluateJavascript(raiseJs, null);
         }
 
@@ -420,10 +459,15 @@ public class MainActivity extends Activity {
                 saveLayoutReport();
                 return;
             }
-            writePrivateFile("video-stats.txt", text);
+            String full = "App " + BuildConfig.VERSION_NAME + "\n" + text
+                    + "\n\n--- video file requests (paths only, no query strings) ---\n" + netLogText();
+            boolean saved = writePrivateFile("playback-log.txt", full);
+            int cut = text.indexOf("\n\n--- playback log ---");
+            String summary = (cut > 0 ? text.substring(0, cut) : text)
+                    + (saved ? "\n\n" + getString(R.string.playback_log_saved) : "");
             new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.video_stats_title)
-                    .setMessage(text)
+                    .setMessage(summary)
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
         });

@@ -5,5 +5,6 @@
     <string name="report_saved">Layout report saved</string>
     <string name="report_failed">Could not save the layout report</string>
     <string name="video_stats_title">Video quality check</string>
+    <string name="playback_log_saved">Full playback log saved (playback-log.txt).</string>
     <string name="load_error">Could not load the page. Check the network and press OK to retry.</string>
 </resources>
