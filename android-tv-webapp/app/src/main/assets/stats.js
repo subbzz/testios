@@ -46,6 +46,106 @@
     }
   } catch (e) { L('connection hint failed: ' + e); }
 
+  // ---- quality ladder (v1.12)
+  // Log every video level in the DASH manifest. In each video set that has 2+ levels at its
+  // top resolution, hide ONLY the highest-bitrate one (it caused dropped frames and a fall
+  // back to 480p); the other top-resolution level stays, so full 1080p remains available.
+  function isMpd(url) { return /\.mpd(\?|#|$)/i.test(String(url || '')); }
+
+  function filterMpd(text) {
+    try {
+      var doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) { L('ladder: manifest not parseable, left unchanged'); return text; }
+      var sets = doc.getElementsByTagName('AdaptationSet'), changed = false;
+      for (var i = 0; i < sets.length; i++) {
+        var s = sets[i];
+        var reps = Array.prototype.slice.call(s.getElementsByTagName('Representation'));
+        var isVideo = /video/i.test(s.getAttribute('contentType') || s.getAttribute('mimeType') || '') ||
+                      reps.some(function (r) { return /video/i.test(r.getAttribute('mimeType') || '') || r.hasAttribute('height'); });
+        if (!isVideo || !reps.length) continue;
+        var info = reps.map(function (r) {
+          return {
+            el: r, id: r.getAttribute('id'),
+            bw: +r.getAttribute('bandwidth') || 0,
+            w: +(r.getAttribute('width') || s.getAttribute('width') || s.getAttribute('maxWidth')) || 0,
+            h: +(r.getAttribute('height') || s.getAttribute('height') || s.getAttribute('maxHeight')) || 0
+          };
+        }).sort(function (a, b) { return a.bw - b.bw; });
+        L('ladder (video set ' + i + '): ' + info.map(function (x) {
+          return 'id=' + x.id + ' ' + x.w + 'x' + x.h + ' ' + Math.round(x.bw / 1000) + 'kbps';
+        }).join(' | '));
+        var maxH = Math.max.apply(null, info.map(function (x) { return x.h; }));
+        var top = info.filter(function (x) { return x.h === maxH; });
+        if (maxH > 0 && top.length >= 2) {
+          var drop = top[top.length - 1];          // highest bitrate at the top resolution
+          drop.el.parentNode.removeChild(drop.el);
+          changed = true;
+          L('ladder: hid id=' + drop.id + ' ' + drop.w + 'x' + drop.h + ' ' + Math.round(drop.bw / 1000) +
+            'kbps; kept ' + (top.length - 1) + ' other ' + maxH + 'p level(s)');
+        } else {
+          L('ladder: only one ' + maxH + 'p level, nothing hidden');
+        }
+      }
+      return changed ? new XMLSerializer().serializeToString(doc) : text;
+    } catch (e) {
+      L('ladder: error ' + e + ', manifest left unchanged');
+      return text;
+    }
+  }
+
+  if (window.fetch && !window.__tvFetchWrapped) {
+    window.__tvFetchWrapped = true;
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url);
+      var p = origFetch(input, init);
+      if (!isMpd(url)) return p;
+      return p.then(function (resp) {
+        if (!resp.ok) return resp;
+        return resp.text().then(function (txt) {
+          L('manifest received via fetch');
+          var out = filterMpd(txt);
+          return new Response(out, { status: resp.status, statusText: resp.statusText, headers: resp.headers });
+        });
+      });
+    };
+  }
+
+  if (window.XMLHttpRequest && !window.__tvXhrWrapped) {
+    window.__tvXhrWrapped = true;
+    var XP = XMLHttpRequest.prototype, origOpen = XP.open;
+    var dText = Object.getOwnPropertyDescriptor(XP, 'responseText');
+    var dResp = Object.getOwnPropertyDescriptor(XP, 'response');
+    XP.open = function (method, url) {
+      if (isMpd(url) && dText && dResp) {
+        var xhr = this, cache = null;
+        var filtered = function () {
+          if (cache === null) {
+            var raw;
+            var rt = xhr.responseType;
+            if (rt === 'arraybuffer') raw = new TextDecoder().decode(dResp.get.call(xhr));
+            else if (rt === '' || rt === 'text') raw = dText.get.call(xhr);
+            else return null;                      // other types: leave untouched
+            L('manifest received via XHR (' + (rt || 'text') + ')');
+            cache = filterMpd(raw);
+          }
+          return cache;
+        };
+        Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () {
+          if (xhr.readyState !== 4) return dText.get.call(xhr);
+          var f = filtered(); return f === null ? dText.get.call(xhr) : f;
+        } });
+        Object.defineProperty(xhr, 'response', { configurable: true, get: function () {
+          if (xhr.readyState !== 4) return dResp.get.call(xhr);
+          var f = filtered();
+          if (f === null) return dResp.get.call(xhr);
+          return xhr.responseType === 'arraybuffer' ? new TextEncoder().encode(f).buffer : f;
+        } });
+      }
+      return origOpen.apply(this, arguments);
+    };
+  }
+
   // Record what DRM configuration the site asks for, and whether it was granted.
   if (navigator.requestMediaKeySystemAccess && !navigator.__tvWrapped) {
     var orig = navigator.requestMediaKeySystemAccess.bind(navigator);
