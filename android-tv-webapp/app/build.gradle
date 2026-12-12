@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.siva.tvweb'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.siva.tvweb'
+        minSdk 24          // Chromecast with Google TV / Google TV Streamer run Android TV 10+
+        targetSdk 35
+        versionCode 19
+        versionName '1.18'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
