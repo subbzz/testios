@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Region Switch</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#1a7f37; --err:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --accent:#3fb950; --err:#f85149; } }
+  body { margin:0; padding:14px; width:310px; background:var(--bg); color:var(--fg); font:13px/1.4 system-ui, sans-serif; }
+  h1 { font-size:15px; margin:0 0 10px; }
+  .row { display:flex; align-items:center; justify-content:space-between; margin:8px 0; }
+  .status { font-weight:600; }
+  .on { color:var(--accent); } .off { color:var(--muted); } .err { color:var(--err); }
+  label { display:block; margin:8px 0 3px; color:var(--muted); font-size:12px; }
+  input, select, textarea { width:100%; box-sizing:border-box; padding:6px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+  .two { display:flex; gap:8px; } .two > div { flex:1; }
+  button { padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .switch { position:relative; width:46px; height:26px; }
+  .switch input { opacity:0; width:0; height:0; }
+  .slider { position:absolute; inset:0; background:var(--line); border-radius:13px; transition:.15s; cursor:pointer; }
+  .slider:before { content:""; position:absolute; height:20px; width:20px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
+  input:checked + .slider { background:var(--accent); }
+  input:checked + .slider:before { transform:translateX(20px); }
+  details { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  .note { color:var(--muted); font-size:11px; margin-top:6px; }
+  #msg { min-height:16px; margin-top:6px; font-size:12px; }
+</style></head>
+<body>
+  <h1>Region Switch</h1>
+  <div class="row">
+    <span id="status" class="status off">OFF — direct</span>
+    <label class="switch" title="Switch routing on/off"><input type="checkbox" id="enabled"><span class="slider"></span></label>
+  </div>
+  <div class="row">
+    <button id="check">Check location</button>
+    <span id="where" class="note"></span>
+  </div>
+
+  <details id="settings">
+    <summary>Proxy settings</summary>
+    <label for="scheme">Type</label>
+    <select id="scheme">
+      <option value="HTTPS">HTTPS proxy (encrypted to proxy, supports password)</option>
+      <option value="HTTP">HTTP proxy (supports password)</option>
+      <option value="SOCKS5">SOCKS5 (no password support in Chrome)</option>
+    </select>
+    <div class="two">
+      <div><label for="host">Server (India)</label><input id="host" placeholder="in.example-vpn.com" autocomplete="off"></div>
+      <div style="flex:0 0 80px"><label for="port">Port</label><input id="port" type="number" min="1" max="65535" placeholder="443"></div>
+    </div>
+    <div class="two">
+      <div><label for="username">Username</label><input id="username" autocomplete="off"></div>
+      <div><label for="password">Password</label><input id="password" type="password" autocomplete="off"></div>
+    </div>
+    <label for="domains">Sites to route (one per line, sub-domains included)</label>
+    <textarea id="domains" rows="4"></textarea>
+    <label for="label">Badge label</label>
+    <input id="label" maxlength="4" placeholder="IN">
+    <div class="row" style="margin-top:10px"><button class="primary" id="save">Save</button></div>
+    <div class="note">Settings are stored only in this Chrome profile on this PC. Use a proxy you trust — avoid free proxies.</div>
+  </details>
+  <div id="msg"></div>
+  <script src="popup.js"></script>
+</body></html>
